@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HIHS TimeTable</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap');
+        body { font-family: 'Noto Sans JP', sans-serif; }
+        .animate-fadeIn { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-100 p-4 pb-20">
+    <div class="max-w-2xl mx-auto space-y-6">
+        
+        <div class="bg-white rounded-2xl shadow-xl p-6 border-t-8 border-blue-600">
+            <h1 class="text-2xl font-bold mb-6 text-center text-slate-800">授業・教室検索 😀</h1>
+            
+            <div class="space-y-4">
+                <input type="date" id="dateInput" class="w-full p-4 border-2 border-slate-200 rounded-xl text-lg focus:border-blue-500 focus:outline-none transition-all">
+                
+                <div class="grid grid-cols-5 gap-2">
+                    <button onclick="setDay(1)" class="bg-slate-200 hover:bg-blue-600 hover:text-white py-3 rounded-lg font-bold transition-colors shadow-sm">月</button>
+                    <button onclick="setDay(2)" class="bg-slate-200 hover:bg-blue-600 hover:text-white py-3 rounded-lg font-bold transition-colors shadow-sm">火</button>
+                    <button onclick="setDay(3)" class="bg-slate-200 hover:bg-blue-600 hover:text-white py-3 rounded-lg font-bold transition-colors shadow-sm">水</button>
+                    <button onclick="setDay(4)" class="bg-slate-200 hover:bg-blue-600 hover:text-white py-3 rounded-lg font-bold transition-colors shadow-sm">木</button>
+                    <button onclick="setDay(5)" class="bg-slate-200 hover:bg-blue-600 hover:text-white py-3 rounded-lg font-bold transition-colors shadow-sm">金</button>
+                </div>
+
+                <button onclick="fetchSchedule()" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-xl font-bold text-xl shadow-lg transition-all active:transform active:scale-95">
+                    予定を表示する
+                </button>
+            </div>
+
+            <div id="result" class="mt-8 space-y-6">
+                <p class="text-center text-slate-400 italic text-sm">日付を選んでボタンを押してください</p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-md p-6 border-l-8 border-amber-400">
+            <h3 class="font-bold text-slate-800 mb-4 flex items-center">
+                <span class="mr-2"></span> 次の授業は？
+            </h3>
+            <div class="flex flex-col gap-3">
+                <select id="subjectSearch" class="w-full p-3 border-2 border-slate-100 rounded-lg focus:border-amber-400 focus:outline-none bg-white text-slate-700 font-medium">
+                    <option value="">科目を選択してください</option>
+                    <option value="言語文化">言語文化</option>
+                    <option value="現代の国語">現代の国語</option>
+                    <option value="数学">数学</option>
+                    <option value="英語コミュI">英語コミュI</option>
+                    <option value="科学と人間生活">科学と人間生活</option>
+                    <option value="公共">公共</option>
+                    <option value="地理総合">地理総合</option>
+                    <option value="歴史総合">歴史総合</option>
+                    <option value="芸術I">芸術I</option>
+                    <option value="体育">体育</option>
+                    <option value="家庭基礎">家庭基礎</option>
+                    <option value="情報I">情報I</option>
+                    <option value="未来創造科">未来創造科</option>
+                    <option value="LHR/保険">LHR/保険</option>
+                </select>
+                <button onclick="searchNext()" class="w-full bg-amber-400 hover:bg-amber-500 text-slate-900 px-6 py-3 rounded-lg font-bold transition-colors shadow-sm active:scale-95">
+                    この科目の次回を調べる
+                </button>
+            </div>
+            <div id="searchResult" class="mt-4"></div>
+        </div>
+
+        <p class="text-center text-slate-400 text-xs italic">Created by Oda</p>
+    </div>
+
+    <script>
+        // --- 設定：あなたのウェブアプリURLをここに貼り付けてください ---
+        const API_URL = "https://script.google.com/macros/s/AKfycbzov7u3KqPpbMwWA_if7mmvyxoC0Z3IexQNhgG8fkWAMKqvrxHya9n5q-ZxmIGhYBLoKw/exec";
+
+        // 曜日ボタンから日付を設定する (修正版)
+        function setDay(dayOffset) {
+            const now = new Date();
+            const dayOfWeek = now.getDay(); // 0(日)〜6(土)
+            
+            // 今週の月曜日の日付を計算
+            // 日曜(0)なら-6日、月曜(1)なら0日、火曜(2)なら-1日...して月曜日を出す
+            const diffToMonday = (dayOfWeek === 0) ? -6 : 1 - dayOfWeek;
+            
+            const monday = new Date();
+            monday.setDate(now.getDate() + diffToMonday);
+            
+            // 月曜日を基準に、ターゲットの日付（月曜+offset-1）を計算
+            const targetDate = new Date(monday);
+            targetDate.setDate(monday.getDate() + (dayOffset - 1));
+            
+            // YYYY-MM-DD形式でカレンダーにセット
+            const yyyy = targetDate.getFullYear();
+            const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
+            const dd = String(targetDate.getDate()).padStart(2, '0');
+            
+            document.getElementById('dateInput').value = `${yyyy}-${mm}-${dd}`;
+            fetchSchedule();
+        }
+
+        // 時間割を取得する機能
+        async function fetchSchedule() {
+            const date = document.getElementById('dateInput').value;
+            if (!date) return;
+
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = "<div class='flex justify-center p-10'><div class='animate-spin h-10 w-10 border-4 border-blue-500 rounded-full border-t-transparent'></div></div>";
+
+            try {
+                const response = await fetch(`${API_URL}?date=${date}`);
+                const res = await response.json();
+                
+                if (!res.data || res.data.length === 0) {
+                    resultDiv.innerHTML = "<div class='bg-slate-50 p-6 rounded-xl text-center text-slate-500 border border-dashed border-slate-300'>該当日程のデータがありません</div>";
+                    return;
+                }
+
+                const aClass = res.data.filter(d => d.className.includes("A"));
+                const bClass = res.data.filter(d => d.className.includes("B"));
+
+                let html = `<div class='text-center'>
+                    <span class='bg-blue-100 text-blue-700 px-4 py-1 rounded-full text-xs font-bold animate-fadeIn'>${res.cycle}日程 / ${res.day}曜日</span>
+                </div>`;
+                
+                html += "<div class='grid grid-cols-1 md:grid-cols-2 gap-6 animate-fadeIn'>";
+                html += renderTable("A組", aClass, "border-blue-300");
+                html += renderTable("B組", bClass, "border-emerald-300");
+                html += "</div>";
+                
+                resultDiv.innerHTML = html;
+            } catch (e) {
+                resultDiv.innerHTML = "<p class='text-red-500 text-center font-bold p-10'>エラーが発生しました。GASの設定を確認してください。</p>";
+            }
+        }
+
+        function renderTable(title, data, borderColor) {
+            let tableHtml = `<div class='bg-slate-50 rounded-xl overflow-hidden border-t-4 ${borderColor} shadow-sm'>
+                <div class='bg-white p-3 font-bold text-slate-700 border-b text-center text-sm'>${title}</div>
+                <table class='w-full text-sm'>`;
+            
+            if (data.length === 0) {
+                tableHtml += "<tr><td class='p-4 text-center text-slate-400 italic'>授業情報なし</td></tr>";
+            } else {
+                data.forEach(row => {
+                    tableHtml += `<tr class='border-b border-slate-100 hover:bg-white transition-colors'>
+                        <td class='p-3 font-bold text-slate-400 w-10'>${row.period}</td>
+                        <td class='p-3 text-slate-800 font-medium'>${row.subject}</td>
+                        <td class='p-3 font-bold text-rose-500 text-right'>${row.room}</td>
+                    </tr>`;
+                });
+            }
+            tableHtml += "</table></div>";
+            return tableHtml;
+        }
+
+        // 次の授業を検索する機能
+        async function searchNext() {
+            const subject = document.getElementById('subjectSearch').value;
+            if (!subject) return;
+
+            const resDiv = document.getElementById('searchResult');
+            resDiv.innerHTML = "<p class='text-slate-400 text-sm animate-pulse'>スキャン中...</p>";
+
+            try {
+                const response = await fetch(`${API_URL}?search=${encodeURIComponent(subject)}`);
+                const res = await response.json();
+
+                if (!res.found) {
+                    resDiv.innerHTML = "<p class='text-slate-500 text-sm italic p-2'>今後2週間にその授業は見つかりませんでした。</p>";
+                    return;
+                }
+
+                let html = `<div class='p-4 bg-white border border-amber-200 rounded-lg shadow-sm animate-fadeIn'>
+                    <p class='font-bold text-amber-700 flex items-center'>
+                        <span class='mr-2 font-normal text-[10px] bg-amber-100 px-2 py-0.5 rounded-full'>NEXT</span>
+                        ${res.date}(${res.day}) ${res.cycle}日程
+                    </p>
+                    <div class='mt-3 space-y-2 border-t pt-2'>`;
+                
+                res.lessons.forEach(l => {
+                    html += `<p class='text-sm text-slate-600 flex justify-between items-center'>
+                        <span><span class='font-bold text-slate-800'>${l.className}</span>: ${l.period}限目</span>
+                        <span class='text-rose-500 font-bold bg-rose-50 px-2 py-0.5 rounded text-xs'>${l.room}</span>
+                    </p>`;
+                });
+                html += `</div></div>`;
+                resDiv.innerHTML = html;
+            } catch (e) {
+                resDiv.innerHTML = "<p class='text-red-500 text-xs text-center p-2'>検索エラーが発生しました</p>";
+            }
+        }
+    </script>
+</body>
+</html>
